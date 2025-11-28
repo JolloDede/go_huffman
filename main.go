@@ -2,58 +2,66 @@ package main
 
 import (
 	"fmt"
-	"sort"
+
+	"github.com/JolloDede/go_huffman/internal"
 )
 
 func main() {
 	input := "AABBBCCCC"
+	inputBytes := []byte(input)
 
-	runeMap := make(map[rune]uint)
+	symbolFrequencys := createFrequencyMap(inputBytes)
+	fmt.Println("Map: ", symbolFrequencys)
+
+	rootNode := internal.CreateTree(symbolFrequencys)
+	fmt.Println("Frequency: ", rootNode.Frequency)
+
+	byteEncodingLookup := createByteEncodingLookup(rootNode)
+	println(byteEncodingLookup[66])
+
+	println(EncodeInputWithLookup(inputBytes, byteEncodingLookup))
+}
+
+func createFrequencyMap(input []byte) map[byte]uint {
+	byteCount := make(map[byte]uint)
 	for _, r := range input {
-		_, prs := runeMap[r]
+		_, prs := byteCount[r]
 		if prs {
-			runeMap[r]++
+			byteCount[r]++
 		} else {
-			runeMap[r] = 1
+			byteCount[r] = 1
+		}
+	}
+	return byteCount
+}
+
+func createByteEncodingLookup(node *internal.Node) map[byte]string {
+	lookup := make(map[byte]string)
+	currentEncoding := ""
+
+	var recursivelyCreateLookup func(node *internal.Node)
+	recursivelyCreateLookup = func(node *internal.Node) {
+		if node.Symbol == 0 {
+			currentEncoding += "0"
+			recursivelyCreateLookup(node.LeftNode)
+			currentEncoding = currentEncoding[:len(currentEncoding)-1]
+			currentEncoding += "1"
+			recursivelyCreateLookup(node.RightNode)
+			currentEncoding = currentEncoding[:len(currentEncoding)-1]
+		} else {
+			lookup[node.Symbol] = currentEncoding
 		}
 	}
 
-	fmt.Println("Map: ", runeMap)
-
-	var nodeSlice []Node
-	for k, v := range runeMap {
-		nodeSlice = append(nodeSlice, Node{val: v, char: k})
-	}
-
-	sort.Slice(nodeSlice, func(i int, j int) bool {
-		return nodeSlice[i].val > nodeSlice[j].val
-	})
-
-	fmt.Println("NodeArr: ", nodeSlice)
-
-	if len(nodeSlice) == 0 {
-		println("Error cant have 0 input")
-		return
-	}
-
-	for len(nodeSlice) > 1 {
-		smNode := nodeSlice[len(nodeSlice)-2:]
-		nodeSlice = nodeSlice[:len(nodeSlice)-2]
-
-		newRoot := &Node{val: smNode[0].val + smNode[1].val, LNode: &smNode[0], RNode: &smNode[1]}
-		nodeSlice = append(nodeSlice, *newRoot)
-
-		sort.Slice(nodeSlice, func(i int, j int) bool {
-			return nodeSlice[i].val > nodeSlice[j].val
-		})
-	}
-
-	fmt.Println("Tree: ", nodeSlice[0])
+	recursivelyCreateLookup(node)
+	return lookup
 }
 
-type Node struct {
-	val   uint
-	char  rune
-	LNode *Node
-	RNode *Node
+func EncodeInputWithLookup(input []byte, lookup map[byte]string) string {
+	output := ""
+	for _, char := range input {
+		output += " " + lookup[char]
+	}
+
+	return output
 }
